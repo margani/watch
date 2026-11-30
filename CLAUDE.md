@@ -27,6 +27,12 @@ instance settings come from Worker vars and secrets, or from `scripts/deploy.sh`
 - The adapter builds from `wrangler.kit.jsonc`; `wrangler.jsonc`'s `main` is `src/worker.ts`,
   which adds the cron.
 
+## Services
+
+- `tools/imdb/` runs nightly as a systemd user timer (`imdb-ratings.timer`) on an always-on
+  server, never a laptop (#61). The install is a copy: after changing the script, copy it there
+  again. Host, ids and token path stay in the installed unit, not here.
+
 ## Model use
 
 This project runs on Sonnet. Do routine work (small edits, tests, git, status files, reading)
