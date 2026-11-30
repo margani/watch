@@ -24,6 +24,22 @@ export default defineConfig({
 		// For the About page (#22).
 		__APP_BUILT__: JSON.stringify(new Date().toISOString())
 	},
+	environments: {
+		ssr: {
+			optimizeDeps: {
+				// adapter-cloudflare >= 8.0.3 gives the dev SSR environment the Cloudflare plugin's
+				// dependency prebundling, but not Kit's exclude list, so `@sveltejs/kit` was prebundled
+				// for server code while Kit's runtime loaded its own copy: `redirect()` in a form action
+				// threw a Redirect the runtime did not recognise, and POST /signup answered 500 (#63).
+				// Kit excludes these for the client for the same reason; adapter 9 copies them over.
+				exclude: ['@sveltejs/kit', '$app', '$env'],
+				// Scan the server code up front too: a dependency found while handling the first request
+				// reloads the module graph mid-render (a 500 from Header.svelte on the first page).
+				entries: ['src/routes/**/+*.{svelte,js,ts}', 'src/hooks.server.ts'],
+				include: ['@sveltejs/kit > devalue', '@sveltejs/kit > esm-env']
+			}
+		}
+	},
 	plugins: [
 		tailwindcss(),
 		sveltekit({

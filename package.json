@@ -28,8 +28,8 @@
 		"@fontsource-variable/nunito": "^5.3.0",
 		"@lucide/svelte": "^1.54.0",
 		"@playwright/test": "^1.64.0",
-		"@sveltejs/adapter-cloudflare": "^8.0.0",
-		"@sveltejs/kit": "^3.0.1",
+		"@sveltejs/adapter-cloudflare": "^8.0.4",
+		"@sveltejs/kit": "^3.4.1",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@tailwindcss/vite": "^4.3.3",
 		"@types/node": "^24.19.1",
@@ -69,8 +69,7 @@
 	"allowScripts": {
 		"esbuild@0.28.2": true,
 		"esbuild@0.25.12": true,
-		"workerd@1.20261006.1": true,
-		"@sveltejs/kit@3.0.1": true,
+		"workerd@1.20261123.1": true,
 		"core-js": false,
 		"es5-ext": false
 	},
