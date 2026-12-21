@@ -39,6 +39,10 @@
 	let saved = $state<{ status: WatchStatus | null; rating: number | null } | null>(null);
 	const status = $derived(saved ? saved.status : (data.entry?.status ?? null));
 	const rating = $derived(saved ? saved.rating : (data.entry?.rating ?? null));
+	// The server's ticks, then whatever the last save or a removal left.
+	let ticks = $state<string[] | null>(null);
+	const watched = $derived(ticks ?? data.watchedEpisodes);
+	let asking = $state(false);
 	let busy = $state(false);
 	let failed = $state(false);
 
@@ -54,6 +58,9 @@
 			});
 			if (!res.ok) throw new Error(String(res.status));
 			saved = body ? await res.json() : { status: null, rating: null };
+			// Removing forgets the ticked episodes too.
+			if (!body) ticks = [];
+			asking = false;
 		} catch {
 			failed = true;
 		} finally {
@@ -157,13 +164,39 @@
 							{/each}
 						</select>
 					</label>
-					<button
-						type="button"
-						class="h-11 px-1 text-sm text-ink-2 hover:text-ink hover:underline"
-						disabled={busy}
-						onclick={() => send(null)}>Remove from my list</button
-					>
+					{#if !asking}
+						<button
+							type="button"
+							class="h-11 px-1 text-sm text-ink-2 hover:text-ink hover:underline"
+							disabled={busy}
+							onclick={() => (watched.length ? (asking = true) : send(null))}
+						>
+							Remove from my list
+						</button>
+					{/if}
 				</div>
+				{#if asking}
+					<!-- There is no undo for the ticks, so a series with some asks first (#70). -->
+					<div class="flex flex-wrap items-center justify-end gap-x-3 px-1 text-sm">
+						<p class="mr-auto text-ink-2">
+							This also forgets the {watched.length}
+							{watched.length === 1 ? 'episode' : 'episodes'} you ticked.
+						</p>
+						<div class="ml-auto flex gap-3">
+							<button
+								type="button"
+								class="h-11 px-1 font-medium text-heart hover:underline"
+								disabled={busy}
+								onclick={() => send(null)}>Remove</button
+							>
+							<button
+								type="button"
+								class="h-11 px-1 text-ink-2 hover:text-ink hover:underline"
+								onclick={() => (asking = false)}>Keep it</button
+							>
+						</div>
+					</div>
+				{/if}
 			{/if}
 			{#if failed}<p class="mt-2 text-sm text-heart" role="alert">
 					Could not save, try again.
@@ -288,8 +321,11 @@
 				tmdbId={d.tmdbId}
 				seasons={d.seasons}
 				episodes={d.episodes}
-				watched={data.watchedEpisodes}
-				onstatus={(s) => (saved = { status: s, rating })}
+				{watched}
+				onsaved={(list, next) => {
+					ticks = list;
+					saved = { status: next, rating: next ? rating : null };
+				}}
 			/>
 		{/if}
 

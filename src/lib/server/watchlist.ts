@@ -1,7 +1,7 @@
 // The viewer's own films and series. Every query on `watchlist` is scoped to the signed-in
 // viewer, like tags: nobody sees, counts or filters anyone else's list.
 import { waitUntil } from 'cloudflare:workers';
-import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, sql, or } from 'drizzle-orm';
 import {
 	newsBetween,
 	newsFor,
@@ -236,7 +236,9 @@ export async function setEntry(
 	// leaves it where the viewer put it.
 	const moved = had?.status !== status;
 	const position = moved ? await topOf(db, userId, status) : undefined;
-	if (status === 'watched' && had?.status !== 'watched') await clearSeenNews(db, userId, titleId);
+	// Moved off the tab its news is for: hidden news left unseen would be mailed months later, when
+	// the title comes back (#70). A film marked watched leaves Want the same way.
+	if (moved && status !== newsFor(details.media)) await clearSeenNews(db, userId, titleId);
 	await db
 		.insert(watchlist)
 		.values({
@@ -309,6 +311,7 @@ export async function removeEntry(db: Db, userId: string, media: Media, tmdbId: 
 	await db
 		.delete(watchlist)
 		.where(and(eq(watchlist.userId, userId), eq(watchlist.titleId, stored.id)));
+	await clearSeenNews(db, userId, stored.id);
 	// Taking a series off the list forgets which episodes were seen.
 	await db
 		.delete(watchEpisodes)
@@ -357,6 +360,17 @@ export async function watchCounts(db: Db, userId: string) {
 	return counts;
 }
 
+// News is shown and emailed only while the title is still on the tab it was news for: a series
+// moved off Watching, or removed, stayed in the list and the next cron run mailed it (#70).
+const newsEntry = and(
+	eq(watchlist.userId, watchNews.userId),
+	eq(watchlist.titleId, watchNews.titleId)
+);
+const stillFollowed = or(
+	and(eq(watchTitles.media, 'tv'), eq(watchlist.status, newsFor('tv'))),
+	and(eq(watchTitles.media, 'movie'), eq(watchlist.status, newsFor('movie')))
+);
+
 export async function unseenNews(db: Db, userId: string) {
 	const rows = await db
 		.select({
@@ -373,7 +387,8 @@ export async function unseenNews(db: Db, userId: string) {
 		})
 		.from(watchNews)
 		.innerJoin(watchTitles, eq(watchTitles.id, watchNews.titleId))
-		.where(and(eq(watchNews.userId, userId), isNull(watchNews.seenAt)))
+		.innerJoin(watchlist, newsEntry)
+		.where(and(eq(watchNews.userId, userId), isNull(watchNews.seenAt), stillFollowed))
 		.orderBy(desc(watchNews.createdAt), desc(watchNews.id))
 		.limit(50);
 	return rows.map((r) => ({ ...r, kind: r.kind as NewsKind, media: r.media as Media }));
@@ -383,7 +398,9 @@ export async function unseenNewsCount(db: Db, userId: string) {
 	const [row] = await db
 		.select({ n: sql<number>`count(*)` })
 		.from(watchNews)
-		.where(and(eq(watchNews.userId, userId), isNull(watchNews.seenAt)));
+		.innerJoin(watchTitles, eq(watchTitles.id, watchNews.titleId))
+		.innerJoin(watchlist, newsEntry)
+		.where(and(eq(watchNews.userId, userId), isNull(watchNews.seenAt), stillFollowed));
 	return row?.n ?? 0;
 }
 
@@ -528,8 +545,9 @@ export async function pendingNewsMails(db: Db, origin: string): Promise<NewsMail
 		.from(watchNews)
 		.innerJoin(user, eq(user.id, watchNews.userId))
 		.innerJoin(watchTitles, eq(watchTitles.id, watchNews.titleId))
+		.innerJoin(watchlist, newsEntry)
 		.leftJoin(watchSettings, eq(watchSettings.userId, watchNews.userId))
-		.where(and(isNull(watchNews.emailedAt), isNull(watchNews.seenAt)))
+		.where(and(isNull(watchNews.emailedAt), isNull(watchNews.seenAt), stillFollowed))
 		.orderBy(asc(watchNews.userId), asc(watchNews.id));
 	const byUser = new Map<string, typeof rows>();
 	for (const r of rows)
