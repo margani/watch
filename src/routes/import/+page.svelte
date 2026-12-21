@@ -60,7 +60,8 @@
 					if (m && sameTitle(m.title, chunk[j])) known.add(chunk[j]);
 				});
 			} catch {
-				// Left as episodes: apply adds no guessed series without a matching episode.
+				// Left as episodes, which apply won't add without a match; say so, or the films just vanish.
+				problem = 'Some films could not be looked up. Choose the file again to retry them.';
 			}
 		}
 		return {

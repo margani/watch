@@ -35,6 +35,18 @@ test('the next title starts clean, and removing a series asks first and drops it
 	await page.goto('/?tab=watching');
 	await expect(page.getByText(/Lantern Night/)).toBeVisible();
 
+	// Moved off Watching and back: the old news stays gone, it is not waiting to be mailed.
+	await page.goto('/tv/900101');
+	for (const name of ['Want to watch', 'Watching']) {
+		const button = page.getByRole('button', { name, exact: true });
+		await button.click();
+		await expect(button).toHaveAttribute('aria-pressed', 'true');
+	}
+	await page.goto('/?tab=watching');
+	await expect(page.getByRole('link', { name: /Harbour Lights/ }).first()).toBeVisible();
+	await expect(page.getByText(/Lantern Night/)).toHaveCount(0);
+
+	d1(`update watch_news set seen_at = null where name = 'Lantern Night'`);
 	await page.goto('/tv/900101');
 	await page.getByRole('button', { name: 'Remove from my list' }).click();
 	await expect(page.getByText('This also forgets the 1 episode you ticked.')).toBeVisible();
@@ -46,4 +58,25 @@ test('the next title starts clean, and removing a series asks first and drops it
 
 	await page.goto('/');
 	await expect(page.getByText(/Lantern Night/)).toHaveCount(0);
+});
+
+// #68: a "series" guessed from colons in film titles must not put some other show on the list.
+test('an import adds no guessed series without a matching episode', async ({ page }) => {
+	await signUp(page);
+	const apply = async (guessed: boolean) => {
+		const res = await page.request.post('/api/import/apply', {
+			headers: { origin: new URL(page.url()).origin },
+			data: {
+				media: 'tv',
+				tmdbId: 900101,
+				guessed,
+				seasons: [{ season: 1, names: ['No Such Episode'] }]
+			}
+		});
+		expect(res.ok()).toBe(true);
+		await page.goto('/tv/900101');
+		return page.getByRole('button', { name: 'Watching', exact: true });
+	};
+	await expect(await apply(true)).toHaveAttribute('aria-pressed', 'false');
+	await expect(await apply(false)).toHaveAttribute('aria-pressed', 'true');
 });

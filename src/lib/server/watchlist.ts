@@ -236,7 +236,9 @@ export async function setEntry(
 	// leaves it where the viewer put it.
 	const moved = had?.status !== status;
 	const position = moved ? await topOf(db, userId, status) : undefined;
-	if (status === 'watched' && had?.status !== 'watched') await clearSeenNews(db, userId, titleId);
+	// Moved off the tab its news is for: hidden news left unseen would be mailed months later, when
+	// the title comes back (#70). A film marked watched leaves Want the same way.
+	if (moved && status !== newsFor(details.media)) await clearSeenNews(db, userId, titleId);
 	await db
 		.insert(watchlist)
 		.values({
