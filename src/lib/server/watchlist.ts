@@ -484,8 +484,9 @@ export async function setOwnLinks(db: Db, userId: string, links: OwnLink[]) {
 const REFRESH_AFTER_MS = 20 * 60 * 60 * 1000;
 
 /**
- * The cron run's part: refreshes the titles on anyone's list that were looked up
- * longest ago, which records their news. Stops at the first TMDB failure (a 429 or an outage
+ * The cron run's part: refreshes titles on anyone's list that are due, which records
+ * their news. In random order: oldest first, a title that always failed stayed at the head
+ * and every run stopped on it (#75). Stops at the first TMDB failure (a 429 or an outage
  * is not worth hammering); nothing to do without a TMDB token.
  */
 export async function refreshWatchTitles(db: Db, limit = 40) {
@@ -495,7 +496,7 @@ export async function refreshWatchTitles(db: Db, limit = 40) {
 		.from(watchTitles)
 		.innerJoin(watchlist, eq(watchlist.titleId, watchTitles.id))
 		.where(lt(watchTitles.fetchedAt, new Date(Date.now() - REFRESH_AFTER_MS)))
-		.orderBy(asc(watchTitles.fetchedAt))
+		.orderBy(sql`random()`)
 		.limit(limit);
 	let checked = 0;
 	for (const t of due) {
