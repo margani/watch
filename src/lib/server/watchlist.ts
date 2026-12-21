@@ -482,6 +482,7 @@ export async function setOwnLinks(db: Db, userId: string, links: OwnLink[]) {
 
 // Each title on someone's list is looked up about once a day: 40 titles a run, 96 runs a day.
 const REFRESH_AFTER_MS = 20 * 60 * 60 * 1000;
+const RETRY_AFTER_MS = 60 * 60 * 1000;
 
 /**
  * The cron run's part: refreshes the titles on anyone's list that were looked up
@@ -511,6 +512,9 @@ export async function refreshWatchTitles(db: Db, limit = 40) {
 				await db.update(watchTitles).set({ fetchedAt: new Date() }).where(eq(watchTitles.id, t.id));
 				continue;
 			}
+			// Back in the queue: left oldest, a title that always fails stopped every later run (#75).
+			const fetchedAt = new Date(Date.now() - REFRESH_AFTER_MS + RETRY_AFTER_MS);
+			await db.update(watchTitles).set({ fetchedAt }).where(eq(watchTitles.id, t.id));
 			return { checked, due: due.length, stopped: e.message };
 		}
 	}
