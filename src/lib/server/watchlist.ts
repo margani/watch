@@ -482,11 +482,11 @@ export async function setOwnLinks(db: Db, userId: string, links: OwnLink[]) {
 
 // Each title on someone's list is looked up about once a day: 40 titles a run, 96 runs a day.
 const REFRESH_AFTER_MS = 20 * 60 * 60 * 1000;
-const RETRY_AFTER_MS = 60 * 60 * 1000;
 
 /**
- * The cron run's part: refreshes the titles on anyone's list that were looked up
- * longest ago, which records their news. Stops at the first TMDB failure (a 429 or an outage
+ * The cron run's part: refreshes titles on anyone's list that are due, which records
+ * their news. In random order: oldest first, a title that always failed stayed at the head
+ * and every run stopped on it (#75). Stops at the first TMDB failure (a 429 or an outage
  * is not worth hammering); nothing to do without a TMDB token.
  */
 export async function refreshWatchTitles(db: Db, limit = 40) {
@@ -496,7 +496,7 @@ export async function refreshWatchTitles(db: Db, limit = 40) {
 		.from(watchTitles)
 		.innerJoin(watchlist, eq(watchlist.titleId, watchTitles.id))
 		.where(lt(watchTitles.fetchedAt, new Date(Date.now() - REFRESH_AFTER_MS)))
-		.orderBy(asc(watchTitles.fetchedAt))
+		.orderBy(sql`random()`)
 		.limit(limit);
 	let checked = 0;
 	for (const t of due) {
@@ -512,9 +512,6 @@ export async function refreshWatchTitles(db: Db, limit = 40) {
 				await db.update(watchTitles).set({ fetchedAt: new Date() }).where(eq(watchTitles.id, t.id));
 				continue;
 			}
-			// Back in the queue: left oldest, a title that always fails stopped every later run (#75).
-			const fetchedAt = new Date(Date.now() - REFRESH_AFTER_MS + RETRY_AFTER_MS);
-			await db.update(watchTitles).set({ fetchedAt }).where(eq(watchTitles.id, t.id));
 			return { checked, due: due.length, stopped: e.message };
 		}
 	}

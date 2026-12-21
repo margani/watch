@@ -1,3 +1,5 @@
+import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
+import type { SQL } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('cloudflare:workers', () => ({ env: {}, waitUntil: () => {} }));
@@ -20,31 +22,31 @@ vi.mock('./tmdb.ts', () => {
 
 const { refreshWatchTitles } = await import('./watchlist.ts');
 
-const HOUR = 3_600_000;
+/** Due titles, oldest first unless the query asks for another order. */
+const dbWith = (due: { id: number; media: string; tmdbId: number }[]) => {
+	const where = () => ({
+		orderBy: (order: SQL) => ({
+			limit: async () =>
+				new SQLiteSyncDialect().sqlToQuery(order).sql === 'random()' && Math.random() < 0.5
+					? [...due].reverse()
+					: due
+		})
+	});
+	return {
+		selectDistinct: () => ({ from: () => ({ innerJoin: () => ({ where }) }) }),
+		select: () => ({ from: () => ({ where: async () => [] }) })
+	} as never;
+};
 
 describe('refreshWatchTitles', () => {
-	it('stops at a failing title and moves it back, so the next run gets past it', async () => {
-		const marked: Date[] = [];
-		const due = [
+	it('stops at a failing title, without it always being the first one tried (#75)', async () => {
+		const db = dbWith([
 			{ id: 1, media: 'tv', tmdbId: 11 },
 			{ id: 2, media: 'tv', tmdbId: 22 }
-		];
-		const db = {
-			selectDistinct: () => ({
-				from: () => ({
-					innerJoin: () => ({ where: () => ({ orderBy: () => ({ limit: async () => due }) }) })
-				})
-			}),
-			select: () => ({ from: () => ({ where: async () => [] }) }),
-			update: () => ({
-				set: (v: { fetchedAt: Date }) => ({ where: async () => void marked.push(v.fetchedAt) })
-			})
-		} as never;
-
-		expect(await refreshWatchTitles(db)).toMatchObject({ checked: 0, due: 2 });
-		expect(tmdb.calls).toEqual([11]);
-		expect(marked).toHaveLength(1);
-		// Due again in about an hour: titles are due after 20 hours.
-		expect((Date.now() - marked[0].getTime()) / HOUR).toBeCloseTo(19, 1);
+		]);
+		for (let run = 0; run < 50; run++)
+			expect(await refreshWatchTitles(db)).toMatchObject({ checked: 0, due: 2 });
+		expect(tmdb.calls).toHaveLength(50);
+		expect(new Set(tmdb.calls)).toEqual(new Set([11, 22]));
 	});
 });
