@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	episodeNumber,
 	groupViewings,
+	pickHit,
+	takeFilms,
 	netflixViewings,
 	parseCsv,
 	readDates
@@ -68,6 +70,51 @@ describe('netflixViewings and groupViewings', () => {
 			{ title: 'Glass Onion: A Knives Out Mystery', date: '2022-12-23' },
 			{ title: 'The Irishman', date: '2019-12-01' }
 		]);
+	});
+});
+
+// #68: films sharing a colon prefix, or one watched twice, became a series put on Watching.
+describe('films with colons', () => {
+	const seen = (...titles: string[]) => titles.map((title) => ({ title, date: null }));
+
+	it('keeps a rewatched film a film', () => {
+		const { series, films } = groupViewings(seen('Mission: Impossible', 'Mission: Impossible'));
+		expect(series).toEqual([]);
+		expect(films).toEqual([{ title: 'Mission: Impossible', date: null }]);
+	});
+
+	it('marks a series as a guess only when no row names a season', () => {
+		const { series } = groupViewings(
+			seen('Arcane: One', 'Arcane: Two', 'Dark: Season 1: Secrets', 'Dark: Lies')
+		);
+		expect(series.map((s) => [s.name, !!s.guessed])).toEqual([
+			['Dark', false],
+			['Arcane', true]
+		]);
+	});
+
+	it('takes the rows that are films out of a guessed series', () => {
+		const [spider] = groupViewings(
+			seen('Spider-Man: No Way Home', 'Spider-Man: Far From Home')
+		).series;
+		const all = takeFilms(
+			spider,
+			new Set(['Spider-Man: No Way Home', 'Spider-Man: Far From Home'])
+		);
+		expect(all.series).toBeNull();
+		expect(all.films.map((f) => f.title)).toEqual([
+			'Spider-Man: No Way Home',
+			'Spider-Man: Far From Home'
+		]);
+		const one = takeFilms(spider, new Set(['Spider-Man: Far From Home']));
+		expect(one.series?.seasons[1].map((e) => e.name)).toEqual(['No Way Home']);
+	});
+
+	it('picks the hit with the whole title over one sharing its prefix', () => {
+		const hits = [{ title: 'Spider-Man: Homecoming' }, { title: 'Spider-Man: Far From Home' }];
+		expect(pickHit('Spider-Man: Far From Home', hits)).toBe(hits[1]);
+		expect(pickHit('Spider-Man', hits)).toBe(hits[0]);
+		expect(pickHit('Anything', [])).toBeNull();
 	});
 });
 

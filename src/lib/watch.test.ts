@@ -6,7 +6,9 @@ import {
 	formatRuntime,
 	hitFromTmdb,
 	newerParts,
+	localDate,
 	newsBetween,
+	newsLabel,
 	partsFromTmdb,
 	personFromTmdb,
 	posterUrl,
@@ -369,6 +371,13 @@ describe('newsBetween', () => {
 		expect(newsBetween(at(3, 6), at(3, 5), '2026-10-20')).toEqual([]);
 	});
 
+	// #69: every episode airing at once was announced as "New episode: S4 E8 · <finale name>".
+	it('announces a season that came out in one day as a new season, without the finale', () => {
+		const [n] = newsBetween(at(3, 10), at(4, 8), '2026-10-20');
+		expect(n).toEqual({ kind: 'season', season: 4, number: 1, name: '', airDate: '2026-10-12' });
+		expect(newsLabel(n)).toBe('New season: Season 4');
+	});
+
 	it('reports a film once it is released', () => {
 		const f = detailsFromTmdb('movie', film)!;
 		expect(newsBetween({ ...f, status: 'Post Production' }, f, '2026-10-20')).toEqual([
@@ -567,5 +576,19 @@ describe('serviceLink', () => {
 		expect(serviceLink(p('Apple TV'), 'X', null)).toBe('https://tv.apple.com/search?term=X');
 		expect(serviceLink(p('Disney Plus'), 'X', 'https://tmdb/x')).toBe('https://tmdb/x');
 		expect(serviceLink(p('Sky Go'), 'X', null)).toBeNull();
+	});
+});
+
+describe('localDate', () => {
+	// #71: east of UTC an episode stayed locked for hours into its air day.
+	it('is the date where the viewer is, not in UTC', () => {
+		const before = process.env.TZ;
+		process.env.TZ = 'Asia/Tehran';
+		try {
+			expect(localDate(new Date('2026-10-22T22:00:00Z'))).toBe('2026-10-23');
+		} finally {
+			if (before === undefined) delete process.env.TZ;
+			else process.env.TZ = before;
+		}
 	});
 });

@@ -2,7 +2,7 @@
 	import './layout.css';
 	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
-	import { navigating } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { dev } from '$app/env';
 	import Header from '#lib/components/Header.svelte';
 	import UpdateBanner from '#lib/components/UpdateBanner.svelte';
@@ -41,7 +41,11 @@
 <UpdateBanner />
 
 <main class="mx-auto max-w-6xl px-4 pt-6 pb-[calc(4rem+var(--tabbar,0px))] sm:px-6">
-	{@render children()}
+	<!-- SvelteKit reuses a page between two titles, people or lists; its state is the last one's,
+	     so each address gets a fresh page (#67). -->
+	{#key page.url.pathname}
+		{@render children()}
+	{/key}
 </main>
 
 <style>

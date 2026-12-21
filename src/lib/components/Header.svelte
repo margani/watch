@@ -96,7 +96,7 @@
 				<details class="relative" bind:this={account} bind:open={accountOpen}>
 					<summary
 						class="flex size-10 cursor-pointer list-none items-center justify-center rounded-full [&::-webkit-details-marker]:hidden"
-						aria-label="Account"
+						aria-label={user.image ? 'Account' : `${initials} account`}
 					>
 						{#if user.image}
 							<img src={user.image} alt="" class="size-8 rounded-full object-cover" />

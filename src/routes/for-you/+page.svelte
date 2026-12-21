@@ -2,11 +2,11 @@
 	import Poster from '#lib/components/Poster.svelte';
 	import TitleRow from '#lib/components/TitleRow.svelte';
 	import DemoNote from '#lib/components/DemoNote.svelte';
-	import { formatAirDate, newsLabel, titleHref } from '#lib/watch.ts';
+	import { formatAirDate, localDate, newsLabel, titleHref } from '#lib/watch.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	const today = new Date().toISOString().slice(0, 10);
+	const today = localDate();
 	const newer = $derived(
 		data.newer.map((p) => ({
 			...p,
