@@ -3,6 +3,7 @@
 	import {
 		formatAirDate,
 		hasAired,
+		localDate,
 		progressLabel,
 		type SeasonEpisode,
 		type WatchStatus
@@ -14,15 +15,13 @@
 		episodes: number | null;
 		/** "season:episode" keys the viewer has seen. */
 		watched: string[];
-		/** Told when ticking moved the series to another status. */
-		onstatus?: (status: WatchStatus | null) => void;
+		/** Told what was saved: the ticks now, and the status they moved the series to. */
+		onsaved: (watched: string[], status: WatchStatus | null) => void;
 	}
-	let { tmdbId, seasons, episodes, watched, onstatus }: Props = $props();
+	let { tmdbId, seasons, episodes, watched, onsaved }: Props = $props();
 
-	// The server's list, then whatever the last save returned.
-	let saved = $state<string[] | null>(null);
-	const seen = $derived(new Set(saved ?? watched));
-	const today = new Date().toISOString().slice(0, 10);
+	const seen = $derived(new Set(watched));
+	const today = localDate();
 	let lists = $state<Record<number, SeasonEpisode[] | 'loading' | 'failed'>>({});
 	let busy = $state(false);
 	let failed = $state(false);
@@ -51,8 +50,7 @@
 			});
 			if (!res.ok) throw new Error(String(res.status));
 			const body = (await res.json()) as { watched: string[]; status: WatchStatus | null };
-			saved = body.watched;
-			onstatus?.(body.status);
+			onsaved(body.watched, body.status);
 		} catch {
 			failed = true;
 		} finally {

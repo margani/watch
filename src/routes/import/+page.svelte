@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SvelteSet } from 'svelte/reactivity';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Poster from '#lib/components/Poster.svelte';
 	import DemoNote from '#lib/components/DemoNote.svelte';
@@ -6,6 +7,8 @@
 	import {
 		groupViewings,
 		netflixViewings,
+		sameTitle,
+		takeFilms,
 		type FilmSeen,
 		type SeriesSeen
 	} from '#lib/watch-import.ts';
@@ -33,6 +36,44 @@
 	const episodeCount = (s: SeriesSeen) =>
 		Object.values(s.seasons).reduce((n, e) => n + e.length, 0);
 
+	async function lookUp(items: { media: 'movie' | 'tv'; name: string }[]) {
+		const res = await fetch('/api/import/match', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ items })
+		});
+		if (!res.ok) throw new Error(String(res.status));
+		return ((await res.json()) as { matches: (TitleHit | null)[] }).matches;
+	}
+
+	/** "Show: Name" rows that TMDB knows as a film by that whole title are films (#68). */
+	async function sortGuesses(series: SeriesSeen[], films: FilmSeen[]) {
+		const names = series
+			.filter((s) => s.guessed)
+			.flatMap((s) => (s.seasons[1] ?? []).map((e) => `${s.name}: ${e.name}`));
+		const known = new SvelteSet<string>();
+		for (let i = 0; i < names.length; i += 20) {
+			const chunk = names.slice(i, i + 20);
+			try {
+				const matches = await lookUp(chunk.map((name) => ({ media: 'movie', name })));
+				matches.forEach((m, j) => {
+					if (m && sameTitle(m.title, chunk[j])) known.add(chunk[j]);
+				});
+			} catch {
+				// Left as episodes: apply adds no guessed series without a matching episode.
+			}
+		}
+		return {
+			series: series.flatMap((s) => {
+				if (!s.guessed) return [s];
+				const out = takeFilms(s, known);
+				films.push(...out.films);
+				return out.series ? [out.series] : [];
+			}),
+			films
+		};
+	}
+
 	async function read(file: File) {
 		problem = null;
 		const views = netflixViewings(await file.text());
@@ -40,7 +81,10 @@
 			problem = 'This does not look like Netflix’s viewing activity: no "Title" column was found.';
 			return;
 		}
-		const { series, films } = groupViewings(views);
+		phase = 'matching';
+		progress = 0;
+		const grouped = groupViewings(views);
+		const { series, films } = await sortGuesses(grouped.series, grouped.films);
 		rows = [
 			...series.map((s) => ({
 				key: `tv:${s.name}`,
@@ -61,19 +105,11 @@
 				include: true
 			}))
 		];
-		phase = 'matching';
-		progress = 0;
 		// Twenty names a request, so a long history stays within what one Worker request may ask TMDB.
 		for (let i = 0; i < rows.length; i += 20) {
 			const chunk = rows.slice(i, i + 20);
 			try {
-				const res = await fetch('/api/import/match', {
-					method: 'POST',
-					headers: { 'content-type': 'application/json' },
-					body: JSON.stringify({ items: chunk.map((r) => ({ media: r.media, name: r.name })) })
-				});
-				if (!res.ok) throw new Error(String(res.status));
-				const { matches } = (await res.json()) as { matches: (TitleHit | null)[] };
+				const matches = await lookUp(chunk.map((r) => ({ media: r.media, name: r.name })));
 				chunk.forEach((r, j) => {
 					r.match = matches[j];
 					r.include = !!matches[j];
@@ -102,6 +138,7 @@
 					: {
 							media: 'tv',
 							tmdbId: m.tmdbId,
+							guessed: r.series!.guessed,
 							seasons: Object.entries(r.series!.seasons).map(([season, eps]) => ({
 								season: Number(season),
 								names: eps.map((e) => e.name)
@@ -118,7 +155,9 @@
 				r.result =
 					r.media === 'movie'
 						? 'Added as watched'
-						: `${out.episodes} episodes ticked${out.unmatched ? `, ${out.unmatched} not found` : ''}`;
+						: r.series!.guessed && !out.episodes
+							? 'Not added: no such episode was found'
+							: `${out.episodes} episodes ticked${out.unmatched ? `, ${out.unmatched} not found` : ''}`;
 			} catch {
 				r.result = 'Could not add';
 			}
@@ -172,7 +211,9 @@
 {#if problem}<p class="mt-3 text-sm text-heart" role="alert">{problem}</p>{/if}
 
 {#if phase === 'matching'}
-	<p class="text-sm text-ink-2" role="status">Looking up titles: {progress} of {rows.length}…</p>
+	<p class="text-sm text-ink-2" role="status">
+		Looking up titles: {rows.length ? `${progress} of ${rows.length}` : ''}…
+	</p>
 {/if}
 
 {#if phase === 'review' || phase === 'adding' || phase === 'done'}

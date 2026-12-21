@@ -563,6 +563,10 @@ export function newsBetween(
 	const last = next.lastEpisode;
 	if (!last || (last.airDate && last.airDate > today)) return [];
 	if (old.lastEpisode && !after(last, old.lastEpisode)) return [];
+	// A season released in one day: its last episode's name would be a spoiler, and ticking its
+	// first episode must clear the item (#69).
+	if (last.number > 1 && (!old.lastEpisode || last.season > old.lastEpisode.season))
+		return [{ kind: 'season', season: last.season, number: 1, name: '', airDate: last.airDate }];
 	return [
 		{
 			kind: last.number === 1 ? 'season' : 'episode',
@@ -581,6 +585,7 @@ export function newsFor(media: Media): WatchStatus {
 
 export function newsLabel(n: WatchNews) {
 	if (n.kind === 'release') return 'Released';
+	if (n.kind === 'season' && !n.name) return `New season: Season ${n.season}`;
 	const ep = episodeLabel({ season: n.season, number: n.number, name: n.name, airDate: n.airDate });
 	return n.kind === 'season' ? `New season: ${ep}` : `New episode: ${ep}`;
 }
@@ -605,6 +610,12 @@ export function seasonFromTmdb(r: Record<string, unknown>): SeasonEpisode[] {
 		}))
 		.filter((e): e is SeasonEpisode => e.number != null)
 		.sort((a, b) => a.number - b.number);
+}
+
+/** The calendar day where this code runs, as YYYY-MM-DD: the viewer's own day in the browser. */
+export function localDate(d = new Date()) {
+	const two = (n: number) => String(n).padStart(2, '0');
+	return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
 
 /** Whether an episode has come out by `today` (YYYY-MM-DD); undated ones have not. */

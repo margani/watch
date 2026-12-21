@@ -3,6 +3,8 @@
 // series' episode is "Show: Season 2: Episode name". Read in the browser; only the titles to
 // match go to the server, and nothing else from the file is kept.
 
+import { normTitle } from './title-key.ts';
+
 /** Rows of a CSV file: quoted fields with "" for a quote, CRLF or LF, a BOM at the start. */
 export function parseCsv(text: string): string[][] {
 	const rows: string[][] = [];
@@ -102,6 +104,8 @@ export interface SeriesSeen {
 	/** Episodes by season number (a limited series is season 1); names as Netflix gives them. */
 	seasons: Record<number, { name: string; date: string | null }[]>;
 	last: string | null;
+	/** Only "Show: Name" rows said it is a series: they may be films sharing a prefix (#68). */
+	guessed?: boolean;
 }
 
 export interface FilmSeen {
@@ -138,18 +142,20 @@ export function groupViewings(views: Viewing[]): { series: SeriesSeen[]; films: 
 		} else if (named) add(show, Number(named[1]), parts.slice(2).join(': ').trim(), v.date);
 		else loose.push(v);
 	}
-	const byShow = new Map<string, Viewing[]>();
+	// Different titles, not rows: a film watched twice is not a series.
+	const byShow = new Map<string, Set<string>>();
 	for (const v of loose) {
 		const parts = v.title.split(': ');
 		if (parts.length < 2) continue;
 		const key = parts[0].trim();
-		byShow.set(key, [...(byShow.get(key) ?? []), v]);
+		byShow.set(key, (byShow.get(key) ?? new Set()).add(v.title));
 	}
+	const named = new Set(series.keys());
 	const films: FilmSeen[] = [];
 	for (const v of loose) {
 		const parts = v.title.split(': ');
 		const key = parts[0].trim();
-		if (parts.length >= 2 && (series.has(key) || (byShow.get(key)?.length ?? 0) > 1))
+		if (parts.length >= 2 && (named.has(key) || (byShow.get(key)?.size ?? 0) > 1))
 			add(key, 1, parts.slice(1).join(': ').trim(), v.date);
 		else if (!films.some((f) => f.title === v.title)) films.push({ title: v.title, date: v.date });
 		else {
@@ -157,7 +163,54 @@ export function groupViewings(views: Viewing[]): { series: SeriesSeen[]; films: 
 			if (v.date && (!f.date || v.date > f.date)) f.date = v.date;
 		}
 	}
+	for (const s of series.values()) if (!named.has(s.name)) s.guessed = true;
 	return { series: [...series.values()], films };
+}
+
+/**
+ * The rows of a guessed series that are films after all, by their full title, taken out of it.
+ * Null when no episode is left.
+ */
+export function takeFilms(
+	s: SeriesSeen,
+	filmTitles: Set<string>
+): { series: SeriesSeen | null; films: FilmSeen[] } {
+	const films = new Map<string, FilmSeen>();
+	const left = (s.seasons[1] ?? []).filter((e) => {
+		const title = `${s.name}: ${e.name}`;
+		if (!filmTitles.has(title)) return true;
+		const had = films.get(title)?.date;
+		films.set(title, { title, date: had && (!e.date || had > e.date) ? had : e.date });
+		return false;
+	});
+	return {
+		series: left.length ? { ...s, seasons: { 1: left } } : null,
+		films: [...films.values()]
+	};
+}
+
+const whole = (s: string) =>
+	s
+		.normalize('NFKD')
+		.replace(/\p{M}/gu, '')
+		.toLowerCase()
+		.replace(/[^\p{L}\p{N}]+/gu, ' ')
+		.trim();
+
+/** Whether two titles are the same, subtitle included. */
+export const sameTitle = (a: string, b: string) => whole(a) === whole(b);
+
+/**
+ * The search hit an imported name most likely is: the whole title first ("Spider-Man: Far From
+ * Home" is not the first "Spider-Man: …"), then the same up to the subtitle, then the first.
+ */
+export function pickHit<T extends { title: string }>(name: string, hits: T[]): T | null {
+	return (
+		hits.find((h) => sameTitle(h.title, name)) ??
+		hits.find((h) => normTitle(h.title) === normTitle(name)) ??
+		hits[0] ??
+		null
+	);
 }
 
 const norm = (s: string) =>

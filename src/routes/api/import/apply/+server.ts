@@ -62,7 +62,8 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 			if (numbers.length) await setEpisodes(locals.db, userId, details, season, numbers, true);
 		}
 		// A series with no episode matched still goes on the list, as being watched, unless it is on it.
-		if (!matched && !(await entryFor(locals.db, userId, 'tv', id as number)))
+		// Not one only guessed from colons in film titles (#68): that would be some other show.
+		if (!matched && b.guessed !== true && !(await entryFor(locals.db, userId, 'tv', id as number)))
 			await setEntry(locals.db, userId, details, { status: 'watching' });
 		return json({ episodes: matched, unmatched });
 	} catch (e) {
