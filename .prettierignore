@@ -10,3 +10,4 @@ bun.lockb
 /migrations/
 worker-configuration.d.ts
 /android/
+.claude/
