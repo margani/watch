@@ -25,6 +25,18 @@ _This product uses the TMDB API but is not endorsed or certified by TMDB._
 
 A hosted copy runs at [watch.whosane.dev](https://watch.whosane.dev) (invite-only for now).
 
+## Screenshots
+
+Taken from a local run with the made-up demo titles, so there are no posters.
+
+![The list on a desktop: series being watched, with progress and the next episode](docs/screenshots/desktop-list.png)
+
+![A series page in the dark theme: seasons and the matrix of IMDb episode ratings](docs/screenshots/desktop-ratings-dark.png)
+
+| Your list                                               | A film                                                      | A series, dark theme                                                                  |
+| ------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| ![The list on a phone](docs/screenshots/phone-list.png) | ![A film page on a phone](docs/screenshots/phone-title.png) | ![A series page on a phone in the dark theme](docs/screenshots/phone-series-dark.png) |
+
 ## Develop
 
 ```bash
