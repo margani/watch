@@ -223,3 +223,39 @@ test('signing out on a TV leads back to signing in with a phone', async ({ page 
 	await page.goto('/signin');
 	await expect(page.getByRole('link', { name: 'Sign in with your phone' })).toBeInViewport();
 });
+
+test('choosing a theme leaves the focus on the theme button', async ({ page }) => {
+	await signUp(page);
+	await page.goto('/movie/900001');
+	await hydrated(page);
+	const button = page.locator('header summary[aria-label^="Theme"]');
+	// Past the page's own first focus, then arrows only, as with a remote.
+	await page.waitForTimeout(1800);
+	await button.focus();
+	await page.keyboard.press('Enter');
+	const ink = page.getByRole('menuitemradio', { name: 'Ink' });
+	await expect(ink).toBeVisible();
+	await page.waitForTimeout(500);
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('ArrowDown');
+	await expect(page.locator('[role="menuitemradio"]:focus')).toHaveCount(1);
+	await page.keyboard.press('Enter');
+	await expect(ink).toBeHidden();
+	// A focus that is about to be dropped still counts as on the button for a moment.
+	await page.waitForTimeout(2000);
+	await expect(button).toBeFocused();
+});
+
+test('text links are tall enough to see ringed on a small TV screen', async ({ page }) => {
+	await page.setViewportSize({ width: 960, height: 540 });
+	await signUp(page);
+	for (const [path, name] of [
+		['/movie/900001', '← Films and series'],
+		['/search', 'My list'],
+		['/about', 'TMDB']
+	]) {
+		await page.goto(path);
+		const box = await page.locator('main').getByRole('link', { name }).first().boundingBox();
+		expect(box?.height, `${name} on ${path}`).toBeGreaterThanOrEqual(26);
+	}
+});

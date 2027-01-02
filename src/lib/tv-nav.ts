@@ -236,6 +236,11 @@ export function startTvNav() {
 		const d = e.target as HTMLDetailsElement;
 		if (!d.matches('details[data-popover]')) return;
 		if (!d.open) {
+			// The browser drops the focus from a closed menu's entry only later, with nothing to
+			// hear it by (choosing a theme), so it is moved to the menu's button here.
+			if (d.contains(document.activeElement) || (lost() && d.contains(last))) {
+				d.querySelector('summary')?.focus({ preventScroll: true });
+			}
 			menus.get(d)?.();
 			menus.delete(d);
 			return;

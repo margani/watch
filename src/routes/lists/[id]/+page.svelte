@@ -126,7 +126,8 @@
 
 <svelte:head><title>{data.list.name} · Watch</title></svelte:head>
 
-<a href="/lists" class="mb-4 inline-block text-sm text-ink-2 hover:text-ink">← My lists</a>
+<a href="/lists" class="mb-4 inline-block text-sm text-ink-2 hover:text-ink tv:py-1.5">← My lists</a
+>
 
 <div class="mb-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
 	<div class="min-w-0">
