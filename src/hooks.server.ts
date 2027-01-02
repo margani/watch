@@ -66,6 +66,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 		auth,
 		building
 	});
+	// Otherwise Back after signing out, on a shared TV say, shows the list from the browser's copy.
+	// The service worker's offline copy is the Cache API's, which this does not reach.
+	if (session && !response.headers.has('cache-control')) {
+		response.headers.set('cache-control', 'private, no-store');
+	}
 	response.headers.set('x-content-type-options', 'nosniff');
 	response.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
 	if (event.url.hostname.endsWith('.workers.dev')) {
