@@ -57,15 +57,29 @@
 	}
 
 	// A remote has neither: this makes the arrows move the focused title until it is turned off.
+	// OK picks a title up and puts it down, so the arrows are free to choose one the rest of the time.
 	let reordering = $state(false);
+	let held = $state<string | null>(null);
+
+	function pick(e: MouseEvent, t: Row) {
+		if (!reordering) return;
+		e.preventDefault();
+		held = held === keyOf(t) ? null : keyOf(t);
+		announce = held ? `${t.title} picked up.` : `${t.title} put down.`;
+	}
 
 	function onKey(e: KeyboardEvent, i: number, t: Row) {
-		const back = e.key === 'ArrowUp' || (reordering && e.key === 'ArrowLeft');
-		const on = e.key === 'ArrowDown' || (reordering && e.key === 'ArrowRight');
-		if (!(e.altKey || reordering) || !(back || on)) return;
+		const carried = held === keyOf(t);
+		const back = e.key === 'ArrowUp' || (carried && e.key === 'ArrowLeft');
+		const on = e.key === 'ArrowDown' || (carried && e.key === 'ArrowRight');
+		if (!(e.altKey || carried) || !(back || on)) return;
 		e.preventDefault();
 		const key = keyOf(t);
-		commit(i, back ? i - 1 : i + 1);
+		// In the TV's grid, up and down move a row.
+		const rows = [...(listEl?.children ?? [])] as HTMLElement[];
+		const across = rows.filter((li) => li.offsetTop === rows[0].offsetTop).length || 1;
+		const by = carried && (e.key === 'ArrowUp' || e.key === 'ArrowDown') ? across : 1;
+		commit(i, Math.max(0, Math.min(shown.length - 1, back ? i - by : i + by)));
 		// The row's link moved in the page and lost focus on the way.
 		void tick().then(() => listEl?.querySelector<HTMLElement>(`[data-key="${key}"] a`)?.focus());
 	}
@@ -223,10 +237,13 @@
 			type="button"
 			class="btn-ghost mt-2 mb-3 h-11 aria-pressed:bg-accent aria-pressed:text-accent-ink"
 			aria-pressed={reordering}
-			onclick={() => (reordering = !reordering)}>Change order</button
+			onclick={() => {
+				reordering = !reordering;
+				held = null;
+			}}>Change order</button
 		>
-		{#if reordering}<p class="mt-1 text-sm text-ink-2">
-				Go to a title, then use the arrows to move it.
+		{#if reordering}<p class="mt-1 mb-4 text-sm text-ink-2">
+				Go to a title and press OK to pick it up, move it with the arrows, and press OK again.
 			</p>{/if}
 	{/if}
 	<!-- One title a row, with room for the details (the owner chose the Editorial design, #1). -->
@@ -239,6 +256,7 @@
 		{#each titles as t, i (keyOf(t))}
 			<li
 				data-key={keyOf(t)}
+				data-held={held === keyOf(t) || undefined}
 				class="relative border-b border-line bg-bg select-none [-webkit-touch-callout:none] tv:border-b-0 {draggedKey ===
 				keyOf(t)
 					? 'z-10 rounded-2xl shadow-xl ring-1 ring-line'
@@ -251,6 +269,7 @@
 					href={titleHref(t)}
 					class="group flex min-w-0 items-center gap-4 py-4 tv:h-full tv:flex-col tv:items-stretch tv:gap-2 tv:rounded-2xl tv:px-2"
 					draggable="false"
+					onclick={(e) => pick(e, t)}
 					onkeydown={(e) => onKey(e, i, t)}
 				>
 					<Poster

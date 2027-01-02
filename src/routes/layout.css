@@ -254,6 +254,21 @@ html[data-tv] {
 		outline: 0.25rem solid var(--focus);
 		outline-offset: 0.25rem;
 	}
+	/* A title picked up to be moved. */
+	& [data-held] {
+		background: var(--accent-soft);
+		border-radius: 1rem;
+	}
+	/* Text links are a line high by themselves: too thin to see ringed from a sofa. */
+	& :is(main, footer) a[class*='hover:underline']:not([class*='flex']),
+	& main p a {
+		display: inline-block;
+		padding-block: 0.375rem;
+	}
+	/* The header is as wide as the page under it. */
+	& header > div {
+		max-width: 84rem;
+	}
 	/* Weak TV hardware scrolls badly over a blurred bar. */
 	& header {
 		backdrop-filter: none;

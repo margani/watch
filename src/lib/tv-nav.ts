@@ -94,6 +94,7 @@ export function startTvNav() {
 	let last: HTMLElement | null = null;
 	let lastBox: Box | null = null;
 	let wanted = 0;
+	let rescuing: ReturnType<typeof setTimeout> | undefined;
 
 	function remember(e: FocusEvent) {
 		const el = e.target as HTMLElement;
@@ -112,14 +113,50 @@ export function startTvNav() {
 		}
 	}
 
-	// Saving disables a button, which drops the focus; it returns when the button does.
-	const enabled = new MutationObserver((changes) => {
-		if (document.activeElement !== document.body) return;
-		if (changes.some((c) => c.target === last) && last && usable(last)) {
-			last.focus({ preventScroll: true });
+	const visible = (el: Element) => !el.checkVisibility || el.checkVisibility();
+	const lost = () => document.activeElement === document.body && !!last;
+
+	/** What is nearest to where the focus was, when that has gone. */
+	function nearest(): HTMLElement | undefined {
+		// A closed menu keeps its button.
+		const menu = last?.closest('details[data-popover]:not([open])')?.querySelector('summary');
+		if (menu) return menu;
+		const centre = (b: Box) => [(b.left + b.right) / 2, (b.top + b.bottom) / 2];
+		const [x, y] = centre(lastBox!);
+		const away = (el: Element) => {
+			const [ex, ey] = centre(place(el));
+			return Math.hypot(ex - x, ey - y);
+		};
+		const main = document.querySelector('main') ?? document.body;
+		return candidates(main)
+			.filter((el) => !isText(el))
+			.sort((a, b) => away(a) - away(b))[0];
+	}
+
+	// Saving disables a button and removing takes one away: either drops the focus, and a remote
+	// would be left with nothing ringed. A disabled one is waited for before settling on another.
+	function rescue(patient: boolean) {
+		clearTimeout(rescuing);
+		if (!lost()) return;
+		if (last!.isConnected && usable(last!)) return last!.focus({ preventScroll: true });
+		if (patient && last!.isConnected && visible(last!) && last!.matches(':disabled')) {
+			rescuing = setTimeout(() => rescue(false), 1500);
+			return;
 		}
+		const next = nearest();
+		if (next) focus(next);
+	}
+
+	const changed = new MutationObserver(() => {
+		if (!lost()) return;
+		clearTimeout(rescuing);
+		rescuing = setTimeout(() => rescue(true), 100);
 	});
-	enabled.observe(document.body, { subtree: true, attributeFilter: ['disabled'] });
+	changed.observe(document.body, {
+		subtree: true,
+		childList: true,
+		attributeFilter: ['disabled', 'open', 'hidden']
+	});
 
 	function move(direction: Direction, from: HTMLElement | null) {
 		const box = from ? place(from) : lastBox;
@@ -135,8 +172,12 @@ export function startTvNav() {
 			to &&
 			vertical &&
 			Math.max(place(to).top - box.bottom, box.top - place(to).bottom) > innerHeight * 0.8;
+		const more =
+			direction === 'down'
+				? scrollY + innerHeight < document.documentElement.scrollHeight - 1
+				: scrollY > 0;
 		// Nothing near: scroll, so text between and below the controls can be read.
-		if (to && !far) focus(to);
+		if (to && !(far && more)) focus(to);
 		else if (vertical) scrollBy(0, (direction === 'down' ? 1 : -1) * innerHeight * 0.6);
 	}
 
@@ -145,7 +186,9 @@ export function startTvNav() {
 		const main = document.querySelector('main') ?? document.body;
 		const marked = main.querySelector<HTMLElement>('[data-tv-start]');
 		const first = marked ?? candidates(main).find((el) => !isText(el));
-		if (first) first.focus({ preventScroll: true });
+		first?.focus({ preventScroll: true });
+		// On a small screen the first stop can be below the fold.
+		first?.scrollIntoView({ block: 'nearest' });
 	}
 
 	function keydown(e: KeyboardEvent) {
@@ -197,8 +240,6 @@ export function startTvNav() {
 			menus.delete(d);
 			return;
 		}
-		// Following a link in the menu takes the menu's history entry, not a second one.
-		for (const a of d.querySelectorAll('a')) a.setAttribute('data-sveltekit-replacestate', '');
 		menus.set(
 			d,
 			backCloses(() => {
@@ -208,6 +249,20 @@ export function startTvNav() {
 		);
 	}
 
+	// A link in an open menu would leave the menu's history entry behind, and Back would then show
+	// the old address over the new page. So the entry is dropped first, then the link is followed.
+	function followed(e: MouseEvent) {
+		const a = (e.target as Element).closest?.('details[data-popover] a[href]');
+		if (!(a instanceof HTMLAnchorElement) || !page.state.tvLayer) return;
+		e.preventDefault();
+		const href = a.href;
+		addEventListener('popstate', () => setTimeout(() => void goto(href)), { once: true });
+		a.closest('details')!.open = false;
+		menus.get(a.closest('details')!)?.();
+		menus.delete(a.closest('details')!);
+	}
+
+	document.addEventListener('click', followed, true);
 	document.addEventListener('toggle', toggled, true);
 	document.addEventListener('focusin', remember);
 	addEventListener('keydown', keydown);
@@ -219,6 +274,8 @@ export function startTvNav() {
 		 */
 		arrive(back: boolean, samePage: boolean) {
 			if (samePage && !back) return;
+			// What was focused belongs to the page left behind.
+			last = null;
 			const target = back ? saved()[here()] : undefined;
 			const mine = ++wanted;
 			const until = performance.now() + (target ? 1500 : 0);
@@ -232,7 +289,9 @@ export function startTvNav() {
 			requestAnimationFrame(attempt);
 		},
 		stop() {
-			enabled.disconnect();
+			changed.disconnect();
+			clearTimeout(rescuing);
+			document.removeEventListener('click', followed, true);
 			document.removeEventListener('toggle', toggled, true);
 			document.removeEventListener('focusin', remember);
 			removeEventListener('keydown', keydown);

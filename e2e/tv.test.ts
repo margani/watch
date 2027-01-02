@@ -133,18 +133,28 @@ test('OK, Back and the arrows do what a remote needs them to', async ({ page }) 
 	await page.goBack();
 	await expect(row).toBeFocused();
 
-	// The order is changed with the arrows.
+	// The order is changed with the arrows: OK picks a title up and puts it down.
 	const titles = page.locator('main ul').getByRole('heading', { level: 2 });
 	const before = await titles.allTextContents();
 	expect(before.length).toBe(2);
 	await ok(page.getByRole('button', { name: 'Change order' }));
 	const moved = page.waitForResponse((r) => r.url().endsWith('/move'));
 	const first = page.locator('main ul > li a').first();
+	// Nothing is picked up yet, so the arrows still move the focus.
 	await first.focus();
+	await first.press('ArrowRight');
+	await expect(page.locator('main ul > li a').nth(1)).toBeFocused();
+	await expect(titles).toHaveText(before);
+	await first.focus();
+	await first.press('Enter');
 	await first.press('ArrowRight');
 	expect((await moved).status()).toBeLessThan(300);
 	await expect(titles).toHaveText([before[1], before[0]]);
 	await expect(page.getByRole('link', { name: new RegExp(before[0].trim()) })).toBeFocused();
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('ArrowLeft');
+	await expect(page.getByRole('link', { name: new RegExp(before[1].trim()) })).toBeFocused();
+	await expect(page).toHaveURL(/tab=want/);
 
 	// An episode is ticked with OK, and the focus stays.
 	await page.goto('/tv/900101');
@@ -169,4 +179,47 @@ test('the search suggestions can be left again', async ({ page }) => {
 	const options = await page.getByRole('option').count();
 	for (let i = 0; i <= options; i++) await search.press('ArrowDown');
 	await expect(search).not.toBeFocused();
+});
+
+test('Back after a menu link returns to the page the menu was on', async ({ page }) => {
+	await signUp(page);
+	await page.goto('/movie/900001');
+	const title = page.getByRole('heading', { level: 1 });
+	const name = (await title.textContent())!.trim();
+	const menu = page.locator('header details[data-popover]').last();
+	await ok(menu.locator('summary'));
+	await layered(page);
+	await ok(menu.getByRole('menuitem', { name: 'Account' }));
+	await expect(page).toHaveURL(/\/account$/);
+	await page.goBack();
+	await expect(page).toHaveURL(/\/movie\/900001$/);
+	await expect(title).toHaveText(name);
+});
+
+test('the header can be reached from a long page of text', async ({ page }) => {
+	await signUp(page);
+	await page.goto('/privacy');
+	const inHeader = () => page.evaluate(() => !!document.activeElement?.closest('header'));
+	for (let i = 0; i < 20 && !(await inHeader()); i++) await page.keyboard.press('ArrowUp');
+	expect(await inHeader()).toBe(true);
+});
+
+test('the focus stays on the page when what had it goes away', async ({ page }) => {
+	await signUp(page);
+	await addTitle(page, '/movie/900001');
+	const remove = page.getByRole('button', { name: 'Remove from my list' });
+	await ok(remove);
+	await expect(remove).toHaveCount(0);
+	await expect(page.locator('main :focus')).toBeVisible();
+});
+
+test('signing out on a TV leads back to signing in with a phone', async ({ page }) => {
+	await page.setViewportSize({ width: 960, height: 540 });
+	await signUp(page);
+	const menu = page.locator('header details[data-popover]').last();
+	await ok(menu.locator('summary'));
+	await ok(menu.getByRole('menuitem', { name: 'Sign out' }));
+	await expect(page).toHaveURL(/\/signin\/tv$/);
+	await page.goto('/signin');
+	await expect(page.getByRole('link', { name: 'Sign in with your phone' })).toBeInViewport();
 });
