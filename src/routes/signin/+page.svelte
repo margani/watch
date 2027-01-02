@@ -72,7 +72,7 @@
 		<GoogleButton next={data.next} />
 	{/if}
 	{#if data.tv}
-		<a href="/signin/tv?next={encodeURIComponent(data.next)}" class="btn-ghost w-full"
+		<a data-tv-start href="/signin/tv?next={encodeURIComponent(data.next)}" class="btn-ghost w-full"
 			>Sign in with your phone</a
 		>
 	{/if}

@@ -146,6 +146,9 @@ test('?tv=1 turns TV mode on in an ordinary browser, and ?tv=0 off', async ({ pa
 	await page.goto('/?tv=1');
 	await expect(page).toHaveURL(/\/signin\/tv$/);
 	await expect(page.locator('html')).toHaveAttribute('data-tv', '');
+	// Where the remote starts on the password form: the one way in that needs no typing.
+	await page.goto('/signin');
+	await expect(page.getByRole('link', { name: 'Sign in with your phone' })).toBeFocused();
 	await page.goto('/signin?tv=0');
 	await expect(page.locator('html')).not.toHaveAttribute('data-tv', '');
 });
