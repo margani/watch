@@ -140,6 +140,7 @@
 						type="button"
 						class="h-11 rounded-full px-2 text-sm font-medium whitespace-nowrap text-ink-2 transition-colors hover:text-ink disabled:opacity-60 aria-pressed:bg-accent aria-pressed:text-accent-ink aria-pressed:shadow-sm sm:text-base"
 						aria-pressed={status === s}
+						data-tv-start={s === (status ?? 'want') ? '' : undefined}
 						disabled={busy}
 						onclick={() => send({ status: s })}>{STATUS_LABEL[s]}</button
 					>

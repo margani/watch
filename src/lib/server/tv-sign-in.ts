@@ -67,16 +67,14 @@ export async function startTvSignIn(
 	const userCode = newUserCode();
 	const checkNumber = 10 + (crypto.getRandomValues(new Uint32Array(1))[0] % 90);
 	const expiresAt = new Date(now.getTime() + LIFETIME_MS);
-	await db
-		.insert(tvSignIns)
-		.values({
-			...from,
-			id: await hashSecret(secret),
-			userCode,
-			checkNumber,
-			createdAt: now,
-			expiresAt
-		});
+	await db.insert(tvSignIns).values({
+		...from,
+		id: await hashSecret(secret),
+		userCode,
+		checkNumber,
+		createdAt: now,
+		expiresAt
+	});
 	return { secret, userCode, checkNumber, expiresAt };
 }
 

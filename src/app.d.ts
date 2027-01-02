@@ -8,6 +8,9 @@ declare global {
 	const __APP_BUILT__: string;
 
 	namespace App {
+		interface PageState {
+			tvLayer?: boolean;
+		}
 		interface Locals {
 			db: Db;
 			auth: Auth;

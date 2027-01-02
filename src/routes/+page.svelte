@@ -56,11 +56,16 @@
 		});
 	}
 
+	// A remote has neither: this makes the arrows move the focused title until it is turned off.
+	let reordering = $state(false);
+
 	function onKey(e: KeyboardEvent, i: number, t: Row) {
-		if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+		const back = e.key === 'ArrowUp' || (reordering && e.key === 'ArrowLeft');
+		const on = e.key === 'ArrowDown' || (reordering && e.key === 'ArrowRight');
+		if (!(e.altKey || reordering) || !(back || on)) return;
 		e.preventDefault();
 		const key = keyOf(t);
-		commit(i, e.key === 'ArrowUp' ? i - 1 : i + 1);
+		commit(i, back ? i - 1 : i + 1);
 		// The row's link moved in the page and lost focus on the way.
 		void tick().then(() => listEl?.querySelector<HTMLElement>(`[data-key="${key}"] a`)?.focus());
 	}
@@ -146,8 +151,10 @@
 		<a href="/services" class="text-accent hover:underline">Choose your streaming services</a>
 		<span class="text-muted">to see which of them has each title.</span>
 	{/if}
-	<span class="text-muted" aria-hidden="true">·</span>
-	<a href="/import" class="text-accent hover:underline">Import from Netflix</a>
+	{#if !data.tv}
+		<span class="text-muted" aria-hidden="true">·</span>
+		<a href="/import" class="text-accent hover:underline">Import from Netflix</a>
+	{/if}
 </p>
 
 {#if news.length}
@@ -211,17 +218,28 @@
 		<p class="max-w-sm text-sm text-ink-2">{empty[data.tab]}</p>
 	</div>
 {:else}
+	{#if data.tv && titles.length > 1}
+		<button
+			type="button"
+			class="btn-ghost mt-2 mb-3 h-11 aria-pressed:bg-accent aria-pressed:text-accent-ink"
+			aria-pressed={reordering}
+			onclick={() => (reordering = !reordering)}>Change order</button
+		>
+		{#if reordering}<p class="mt-1 text-sm text-ink-2">
+				Go to a title, then use the arrows to move it.
+			</p>{/if}
+	{/if}
 	<!-- One title a row, with room for the details (the owner chose the Editorial design, #1). -->
 	<!-- Hold a title to lift it, then drag it to its place (#21). -->
 	<ul
-		class="grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3"
+		class="grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3 tv:grid-cols-6 tv:gap-x-4"
 		bind:this={listEl}
 		aria-describedby="order-help"
 	>
 		{#each titles as t, i (keyOf(t))}
 			<li
 				data-key={keyOf(t)}
-				class="relative border-b border-line bg-bg select-none [-webkit-touch-callout:none] {draggedKey ===
+				class="relative border-b border-line bg-bg select-none [-webkit-touch-callout:none] tv:border-b-0 {draggedKey ===
 				keyOf(t)
 					? 'z-10 rounded-2xl shadow-xl ring-1 ring-line'
 					: ''}"
@@ -231,7 +249,7 @@
 			>
 				<a
 					href={titleHref(t)}
-					class="group flex min-w-0 items-center gap-4 py-4"
+					class="group flex min-w-0 items-center gap-4 py-4 tv:h-full tv:flex-col tv:items-stretch tv:gap-2 tv:rounded-2xl tv:px-2"
 					draggable="false"
 					onkeydown={(e) => onKey(e, i, t)}
 				>
@@ -240,9 +258,9 @@
 						path={t.posterPath}
 						size="w185"
 						showTitle={false}
-						class="w-16 shrink-0 group-hover:ring-2 group-hover:ring-accent"
+						class="w-16 shrink-0 group-hover:ring-2 group-hover:ring-accent tv:w-full"
 					/>
-					<div class="min-w-0 flex-1">
+					<div class="min-w-0 flex-1 tv:flex-none">
 						<h2 class="line-clamp-2 text-lg leading-snug font-semibold group-hover:text-accent">
 							{t.title}
 						</h2>

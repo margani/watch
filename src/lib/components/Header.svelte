@@ -36,6 +36,7 @@
 	// Title pages and the import belong to the list; the account pages to no section.
 	const other: Record<string, string> = {
 		'/account': 'Account',
+		'/tv': 'Sign in a TV',
 		'/privacy': 'Privacy',
 		'/about': 'About'
 	};
@@ -93,7 +94,7 @@
 		<div class="ml-auto flex shrink-0 items-center gap-1">
 			<ThemePicker />
 			{#if user}
-				<details class="relative" bind:this={account} bind:open={accountOpen}>
+				<details data-popover class="relative" bind:this={account} bind:open={accountOpen}>
 					<summary
 						class="flex size-10 cursor-pointer list-none items-center justify-center rounded-full [&::-webkit-details-marker]:hidden"
 						aria-label={user.image ? 'Account' : `${initials} account`}

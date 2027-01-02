@@ -16,6 +16,8 @@ Keep track of the films and series you want to watch, are watching and have seen
 - **Your own links** on every title page, such as a search on a site you use.
 - Ratings from IMDb, Rotten Tomatoes and Metacritic when configured, and a season-by-episode matrix of IMDb ratings on series.
 - Download all your data, or delete the account, at any time.
+- **On a TV**: everything works with a remote (arrows, OK and Back), and a TV signs in with a
+  code or QR approved on your phone, with nothing to type.
 
 Built with SvelteKit (Svelte 5), Tailwind CSS 4 and Drizzle on Cloudflare Workers + D1, with
 sign-in by better-auth. Film and series data comes from [TMDB](https://www.themoviedb.org/);
@@ -36,6 +38,16 @@ Taken from a local run with the made-up demo titles, so there are no posters.
 | Your list                                               | A film                                                      | A series, dark theme                                                                  |
 | ------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | ![The list on a phone](docs/screenshots/phone-list.png) | ![A film page on a phone](docs/screenshots/phone-title.png) | ![A series page on a phone in the dark theme](docs/screenshots/phone-series-dark.png) |
+
+## TV mode
+
+A browser whose user agent contains `WatchTV/1` gets TV mode: larger text, a clear focus ring,
+rows of posters, arrow-key navigation, and sign-in approved from a phone (`/tv`). Opening any page
+with `?tv=1` turns it on in another browser, `?tv=0` off.
+
+An Android TV app around a WebView needs to: add ` WatchTV/1` to the user agent, pass the arrow and
+Enter keys to the page, turn Back into `history.back()` while the WebView can go back, keep cookies
+and DOM storage, and allow media to play without a tap (for trailers).
 
 ## Develop
 

@@ -46,7 +46,12 @@
 			<p class="text-sm font-semibold">
 				Only continue if you are in front of this TV. If someone sent you this link or code, tap No.
 			</p>
-			<form method="POST" action="?code={data.code}&/approve" class="flex flex-col gap-3" use:enhance>
+			<form
+				method="POST"
+				action="?code={data.code}&/approve"
+				class="flex flex-col gap-3"
+				use:enhance
+			>
 				<input type="hidden" name="code" value={data.code} />
 				<label class="flex flex-col gap-1.5 text-sm font-medium">
 					Number shown on the TV
