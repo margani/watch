@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, seedEpisodeRatings, signUp, test } from './helpers';
+import { d1, expect, seedEpisodeRatings, signUp, test } from './helpers';
 
 // Serious and critical WCAG 2.1 AA problems fail the run; minor ones are only listed.
 async function audit(page: import('@playwright/test').Page, label: string) {
@@ -31,6 +31,11 @@ for (const theme of ['paper', 'ink', 'sage', 'plum'] as const) {
 		await page.goto('/signin');
 		await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 		problems.push(...(await audit(page, 'signin')));
+		// What a TV shows, waiting for a phone (#81). The rate limit counts every test's asking.
+		d1('DELETE FROM tv_sign_ins');
+		await page.goto('/signin/tv');
+		await page.getByTestId('tv-code').waitFor();
+		problems.push(...(await audit(page, 'tv sign-in')));
 
 		// So the matrix on the series page is audited too (#52).
 		seedEpisodeRatings();
@@ -48,7 +53,8 @@ for (const theme of ['paper', 'ink', 'sage', 'plum'] as const) {
 			['composer', '/person/910020'],
 			['account', '/account'],
 			['privacy', '/privacy'],
-			['about', '/about']
+			['about', '/about'],
+			['approve a TV', '/tv']
 		];
 		for (const [label, url, ready] of pages) {
 			await page.goto(url);

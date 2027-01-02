@@ -66,7 +66,7 @@
 
 <section class="mt-4 text-sm" aria-labelledby="own-lists-heading">
 	<h2 id="own-lists-heading" class="mb-2 font-semibold">
-		<a href="/lists" class="hover:text-accent">My lists</a>
+		<a href="/lists" class="hover:text-accent tv:inline-block tv:py-1.5">My lists</a>
 	</h2>
 	<div class="flex flex-wrap items-center gap-2">
 		{#each shown as l (l.id)}

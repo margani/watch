@@ -8,11 +8,16 @@ declare global {
 	const __APP_BUILT__: string;
 
 	namespace App {
+		interface PageState {
+			tvLayer?: boolean;
+		}
 		interface Locals {
 			db: Db;
 			auth: Auth;
 			user?: User;
 			session?: Session;
+			/** The TV app, or ?tv=1: how pages look and move, never what is allowed. */
+			tv: boolean;
 		}
 	}
 }

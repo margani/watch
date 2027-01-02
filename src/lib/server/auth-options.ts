@@ -43,6 +43,7 @@ export interface AuthHooks {
 	/** Emails invited outside ALLOWED_SIGNUP_EMAILS, such as v1 users. */
 	isInvited?: (email: string) => Promise<boolean>;
 	onUserCreated?: (user: { id: string; email: string }) => Promise<void>;
+	onPasswordReset?: (userId: string) => Promise<void>;
 }
 
 /** Options shared by the runtime and the schema-generation CLI; nothing here may import $app. */
@@ -59,6 +60,9 @@ export function authOptions(env: AuthEnv, hooks: AuthHooks = {}) {
 			requireEmailVerification: verify,
 			resetPasswordTokenExpiresIn: 60 * 60,
 			revokeSessionsOnPasswordReset: true,
+			onPasswordReset: async ({ user }) => {
+				await hooks.onPasswordReset?.(user.id);
+			},
 			sendResetPassword: async ({ user, url }) => {
 				await sendMail(env.EMAIL, env.EMAIL_FROM, {
 					to: user.email,

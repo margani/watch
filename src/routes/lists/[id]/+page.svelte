@@ -57,11 +57,26 @@
 		});
 	}
 
+	// A remote has neither: this makes the arrows move the focused title until it is turned off.
+	// OK picks a title up and puts it down, so the arrows are free to choose one the rest of the time.
+	let reordering = $state(false);
+	let held = $state<string | null>(null);
+
+	function pick(e: MouseEvent, t: Row) {
+		if (!reordering) return;
+		e.preventDefault();
+		held = held === keyOf(t) ? null : keyOf(t);
+		announce = held ? `${t.title} picked up.` : `${t.title} put down.`;
+	}
+
 	function onKey(e: KeyboardEvent, i: number, t: Row) {
-		if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+		const carried = held === keyOf(t);
+		const back = e.key === 'ArrowUp' || (carried && e.key === 'ArrowLeft');
+		const on = e.key === 'ArrowDown' || (carried && e.key === 'ArrowRight');
+		if (!(e.altKey || carried) || !(back || on)) return;
 		e.preventDefault();
 		const key = keyOf(t);
-		commit(i, e.key === 'ArrowUp' ? i - 1 : i + 1);
+		commit(i, back ? i - 1 : i + 1);
 		void tick().then(() => listEl?.querySelector<HTMLElement>(`[data-key="${key}"] a`)?.focus());
 	}
 
@@ -111,7 +126,8 @@
 
 <svelte:head><title>{data.list.name} · Watch</title></svelte:head>
 
-<a href="/lists" class="mb-4 inline-block text-sm text-ink-2 hover:text-ink">← My lists</a>
+<a href="/lists" class="mb-4 inline-block text-sm text-ink-2 hover:text-ink tv:py-1.5">← My lists</a
+>
 
 <div class="mb-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
 	<div class="min-w-0">
@@ -125,7 +141,7 @@
 		</p>
 	</div>
 	<div class="flex shrink-0 gap-2">
-		<details class="relative" open={!!form?.renameError}>
+		<details data-popover class="relative" open={!!form?.renameError}>
 			<summary class="btn-ghost h-10 cursor-pointer list-none">Rename</summary>
 			<form
 				method="POST"
@@ -147,7 +163,7 @@
 				<button class="btn-primary self-end">Save</button>
 			</form>
 		</details>
-		<details class="relative">
+		<details data-popover class="relative">
 			<summary class="btn-ghost h-10 cursor-pointer list-none">Delete</summary>
 			<form
 				method="POST"
@@ -177,20 +193,34 @@
 		</p>
 	</div>
 {:else}
-	{#if titles.length > 1}
+	{#if data.tv && titles.length > 1}
+		<button
+			type="button"
+			class="btn-ghost mt-2 mb-3 h-11 aria-pressed:bg-accent aria-pressed:text-accent-ink"
+			aria-pressed={reordering}
+			onclick={() => {
+				reordering = !reordering;
+				held = null;
+			}}>Change order</button
+		>
+		{#if reordering}<p class="mt-1 mb-4 text-sm text-ink-2">
+				Go to a title and press OK to pick it up, move it with the arrows, and press OK again.
+			</p>{/if}
+	{:else if titles.length > 1}
 		<p class="mt-3 mb-1 text-sm text-muted" aria-hidden="true">
 			Hold a title and drag it to change the order.
 		</p>
 	{/if}
 	<ol
-		class="grid grid-cols-1 gap-x-8 sm:grid-cols-2"
+		class="grid grid-cols-1 gap-x-8 sm:grid-cols-2 tv:grid-cols-6 tv:gap-x-4"
 		bind:this={listEl}
 		aria-describedby="order-help"
 	>
 		{#each titles as t, i (keyOf(t))}
 			<li
 				data-key={keyOf(t)}
-				class="relative flex items-center gap-2 border-b border-line bg-bg select-none [-webkit-touch-callout:none] {draggedKey ===
+				data-held={held === keyOf(t) || undefined}
+				class="relative flex items-center gap-2 border-b border-line bg-bg select-none [-webkit-touch-callout:none] tv:flex-col tv:items-stretch tv:border-b-0 {draggedKey ===
 				keyOf(t)
 					? 'z-10 rounded-2xl shadow-xl ring-1 ring-line'
 					: ''}"
@@ -200,8 +230,9 @@
 			>
 				<a
 					href={titleHref(t)}
-					class="group flex min-w-0 flex-1 items-center gap-3 py-3"
+					class="group flex min-w-0 flex-1 items-center gap-3 py-3 tv:flex-col tv:items-stretch tv:gap-2 tv:rounded-2xl tv:px-2"
 					draggable="false"
+					onclick={(e) => pick(e, t)}
 					onkeydown={(e) => onKey(e, i, t)}
 				>
 					<span
@@ -213,7 +244,7 @@
 						path={t.posterPath}
 						size="w185"
 						showTitle={false}
-						class="w-12 shrink-0 group-hover:ring-2 group-hover:ring-accent"
+						class="w-12 shrink-0 group-hover:ring-2 group-hover:ring-accent tv:w-full"
 					/>
 					<div class="min-w-0 flex-1">
 						<h2 class="line-clamp-2 leading-snug font-semibold group-hover:text-accent">
@@ -229,7 +260,7 @@
 				</a>
 				<button
 					type="button"
-					class="icon-btn"
+					class="icon-btn tv:self-center"
 					aria-label="Remove {t.title} from this list"
 					title="Remove from this list"
 					disabled={busy === keyOf(t)}

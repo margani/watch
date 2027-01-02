@@ -230,3 +230,33 @@ export const watchListItems = sqliteTable(
 		index('watch_list_items_order_idx').on(t.listId, t.position)
 	]
 );
+
+/**
+ * A TV asking to be signed in, approved from a phone that already is (#81). Lives ten minutes and
+ * is deleted when the TV takes its session. The TV's secret is kept only as a hash.
+ */
+export const tvSignIns = sqliteTable(
+	'tv_sign_ins',
+	{
+		/** SHA-256 of the secret in the TV's cookie. */
+		id: text('id').primaryKey(),
+		userCode: text('user_code').notNull(),
+		/** Shown on the TV only, typed on the phone: a link alone approves nothing. */
+		checkNumber: integer('check_number').notNull(),
+		attempts: integer('attempts').notNull().default(0),
+		/** 'pending', 'approved' or 'denied'. */
+		status: text('status').notNull().default('pending'),
+		userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
+		/** What the approval page shows about who is asking. */
+		device: text('device').notNull(),
+		place: text('place'),
+		/** HMAC of the address, for the rate limit and the other-network warning. */
+		ipHash: text('ip_hash').notNull(),
+		createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+		expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull()
+	},
+	(t) => [
+		uniqueIndex('tv_sign_ins_code_idx').on(t.userCode),
+		index('tv_sign_ins_ip_idx').on(t.ipHash, t.createdAt)
+	]
+);

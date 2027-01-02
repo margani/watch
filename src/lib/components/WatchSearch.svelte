@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Search from '@lucide/svelte/icons/search';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import Poster from './Poster.svelte';
 	import { STATUS_LABEL, titleHref, type Suggestion } from '#lib/watch.ts';
 
@@ -92,6 +93,16 @@
 	function keydown(e: KeyboardEvent) {
 		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 			if (!count) return;
+			// On a TV the list must not wrap around, or the remote can never leave it.
+			if (page.data.tv) {
+				const out = e.key === 'ArrowUp' ? active < 0 : active === count - 1;
+				if (out || !expanded) return close();
+				if (e.key === 'ArrowUp' && active === 0) {
+					e.preventDefault();
+					active = -1;
+					return;
+				}
+			}
 			e.preventDefault();
 			open = true;
 			const step = e.key === 'ArrowDown' ? 1 : -1;

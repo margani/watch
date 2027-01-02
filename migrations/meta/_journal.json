@@ -36,6 +36,13 @@
       "when": 1794142201583,
       "tag": "0004_chunky_silver_centurion",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798885628480,
+      "tag": "0005_safe_aaron_stack",
+      "breakpoints": true
     }
   ]
 }

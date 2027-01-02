@@ -6,6 +6,8 @@
 		type RatingsMatrix
 	} from '#lib/episode-ratings.ts';
 
+	import { page } from '$app/state';
+
 	let { matrix }: { matrix: RatingsMatrix } = $props();
 
 	// Whole class names, so Tailwind finds them. Each pair keeps at least 5:1 in every theme.
@@ -43,6 +45,7 @@
 	<div
 		class="relative overflow-x-auto pb-1"
 		tabindex="0"
+		data-tv-scroll
 		role="region"
 		aria-labelledby="episode-ratings-heading"
 	>
@@ -72,6 +75,7 @@
 									<a
 										href="https://www.imdb.com/title/{c.imdbId}/"
 										rel="noopener noreferrer"
+										tabindex={page.data.tv ? -1 : undefined}
 										title={info}
 										aria-label={info}
 										class="flex h-7 w-9 items-center justify-center rounded-md font-semibold {COLOURS[

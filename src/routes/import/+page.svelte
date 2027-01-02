@@ -172,7 +172,9 @@
 
 <svelte:head><title>Import viewing history · Watch</title></svelte:head>
 
-<a href="/" class="mb-4 inline-block text-sm text-ink-2 hover:text-ink">← Films and series</a>
+<a href="/" class="mb-4 inline-block text-sm text-ink-2 hover:text-ink tv:py-1.5"
+	>← Films and series</a
+>
 
 <h1 class="mb-2 font-serif text-2xl font-semibold sm:text-3xl">Import viewing history</h1>
 

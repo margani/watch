@@ -71,6 +71,11 @@
 		</div>
 		<GoogleButton next={data.next} />
 	{/if}
+	{#if data.tv}
+		<a data-tv-start href="/signin/tv?next={encodeURIComponent(data.next)}" class="btn-ghost w-full"
+			>Sign in with your phone</a
+		>
+	{/if}
 	<p class="text-center text-sm text-ink-2">
 		New here? <a href="/signup" class="font-medium text-accent hover:underline">Create an account</a
 		>
