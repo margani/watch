@@ -45,6 +45,8 @@ A browser whose user agent contains `WatchTV/1` gets TV mode: larger text, a cle
 rows of posters, arrow-key navigation, and sign-in approved from a phone (`/tv`). Opening any page
 with `?tv=1` turns it on in another browser, `?tv=0` off.
 
+The account page can sign out every other device, such as a TV that was lent or sold.
+
 An Android TV app around a WebView needs to: add ` WatchTV/1` to the user agent, pass the arrow and
 Enter keys to the page, turn Back into `history.back()` while the WebView can go back, keep cookies
 and DOM storage, and allow media to play without a tap (for trailers).

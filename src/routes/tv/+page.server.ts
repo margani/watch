@@ -8,6 +8,7 @@ import {
 	hashAddress,
 	pendingTvSignIn
 } from '#lib/server/tv-sign-in.ts';
+import { network } from '#lib/server/tv-address.ts';
 import { readUserCode, showUserCode } from '#lib/tv-code.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -26,7 +27,8 @@ export const load: PageServerLoad = async ({ locals, url, getClientAddress }) =>
 					place: found.place,
 					minutes: Math.floor((Date.now() - found.createdAt.getTime()) / 60000),
 					otherNetwork:
-						found.ipHash !== (await hashAddress(getClientAddress(), env.BETTER_AUTH_SECRET))
+						found.ipHash !==
+						(await hashAddress(network(getClientAddress()), env.BETTER_AUTH_SECRET))
 				}
 			: null
 	};

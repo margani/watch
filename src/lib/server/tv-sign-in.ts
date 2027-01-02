@@ -9,6 +9,7 @@ import { tvSignIns } from './db/schema';
 export const TV_COOKIE = 'tv_sign_in';
 export const LIFETIME_MS = 10 * 60 * 1000;
 export const MAX_TRIES = 3;
+const COLLECT_SECONDS = 30;
 /** Requests one address may start in ten minutes, and live ones in all. */
 const PER_ADDRESS = 10;
 const LIVE_MAX = 200;
@@ -122,18 +123,26 @@ export async function approveTvSignIn(
 	userId: string,
 	now = new Date()
 ): Promise<'approved' | 'wrong' | 'gone'> {
-	const done = await db
+	const right = sql`${tvSignIns.checkNumber} = ${checkNumber}`;
+	// A TV asks every few seconds, so an approval it has not collected soon is not waiting for one.
+	const collectBy = Math.floor(now.getTime() / 1000) + COLLECT_SECONDS;
+	const [row] = await db
 		.update(tvSignIns)
-		.set({ status: 'approved', userId })
-		.where(and(waiting(userCode, now), eq(tvSignIns.checkNumber, checkNumber)))
-		.returning({ id: tvSignIns.id });
-	if (done.length) return 'approved';
-	const [tried] = await db
-		.update(tvSignIns)
-		.set({ attempts: sql`${tvSignIns.attempts} + 1` })
+		.set({
+			status: sql`CASE WHEN ${right} THEN 'approved' ELSE ${tvSignIns.status} END`,
+			userId: sql`CASE WHEN ${right} THEN ${userId} ELSE ${tvSignIns.userId} END`,
+			attempts: sql`${tvSignIns.attempts} + CASE WHEN ${right} THEN 0 ELSE 1 END`,
+			expiresAt: sql`CASE WHEN ${right} THEN min(${tvSignIns.expiresAt}, ${collectBy}) ELSE ${tvSignIns.expiresAt} END`
+		})
 		.where(waiting(userCode, now))
-		.returning({ attempts: tvSignIns.attempts });
-	return tried && tried.attempts < MAX_TRIES ? 'wrong' : 'gone';
+		.returning({ status: tvSignIns.status, attempts: tvSignIns.attempts });
+	if (row?.status === 'approved') return 'approved';
+	return row && row.attempts < MAX_TRIES ? 'wrong' : 'gone';
+}
+
+/** An approval not yet collected must not outlive a password reset or "sign out everywhere". */
+export async function forgetTvSignIns(db: Db, userId: string): Promise<void> {
+	await db.delete(tvSignIns).where(eq(tvSignIns.userId, userId));
 }
 
 /** The row stays until it expires, so a refused request still counts against the limit. */

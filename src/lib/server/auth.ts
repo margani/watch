@@ -5,9 +5,12 @@ import { getRequestEvent } from '$app/server';
 import type { Db } from './db';
 import { authOptions, type AuthEnv } from './auth-options';
 import { tvSignInPlugin } from './tv-session';
+import { forgetTvSignIns } from './tv-sign-in';
 
 export function createAuth(db: Db, env: AuthEnv) {
-	const options = authOptions(env);
+	const options = authOptions(env, {
+		onPasswordReset: (userId) => forgetTvSignIns(db, userId)
+	});
 	return betterAuth({
 		...options,
 		database: drizzleAdapter(db, { provider: 'sqlite' }),

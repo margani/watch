@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { error, json } from '@sveltejs/kit';
 import { encode } from 'uqr';
 import { deviceName, hashAddress, startTvSignIn, TV_COOKIE } from '#lib/server/tv-sign-in.ts';
+import { network } from '#lib/server/tv-address.ts';
 import { showUserCode } from '#lib/tv-code.ts';
 import type { RequestHandler } from './$types';
 
@@ -13,7 +14,7 @@ export const POST: RequestHandler = async ({ locals, request, url, cookies, getC
 	const started = await startTvSignIn(locals.db, {
 		device: deviceName(request.headers.get('user-agent')),
 		place: [cf?.city, cf?.country].filter(Boolean).join(', ') || null,
-		ipHash: await hashAddress(getClientAddress(), env.BETTER_AUTH_SECRET)
+		ipHash: await hashAddress(network(getClientAddress()), env.BETTER_AUTH_SECRET)
 	});
 	if (!started) error(429, 'Too many codes. Wait ten minutes and try again.');
 

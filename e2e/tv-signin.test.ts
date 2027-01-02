@@ -1,5 +1,5 @@
 import type { Browser, Page } from '@playwright/test';
-import { d1, expect, hydrated, signUp, test } from './helpers';
+import { d1, expect, hydrated, password, signUp, test } from './helpers';
 
 const TV = {
 	userAgent: 'Mozilla/5.0 (Linux; Android 12) WatchTV/1',
@@ -148,4 +148,61 @@ test('?tv=1 turns TV mode on in an ordinary browser, and ?tv=0 off', async ({ pa
 	await expect(page.locator('html')).toHaveAttribute('data-tv', '');
 	await page.goto('/signin?tv=0');
 	await expect(page.locator('html')).not.toHaveAttribute('data-tv', '');
+});
+
+/** A signed-in phone and a TV it has approved but that has not collected its session yet. */
+async function approved(browser: Browser) {
+	const phone = await (await browser.newContext()).newPage();
+	const email = await signUp(phone);
+	const { context, page: tv } = await tvPage(browser);
+	const { code, number } = await showCode(tv);
+	await tv.goto('about:blank');
+	await phone.goto(`/tv?code=${code}`);
+	await hydrated(phone);
+	await phone.getByLabel('Number shown on the TV').fill(number);
+	await phone.getByRole('button', { name: 'Yes, sign in the TV' }).click();
+	await expect(phone.getByRole('status')).toContainText('Done');
+	return { phone, email, context };
+}
+
+test('an approval has to be collected at once, and a password reset ends it', async ({
+	browser,
+	request,
+	baseURL
+}) => {
+	const { email } = await approved(browser);
+	const [left] = d1('SELECT expires_at - unixepoch() AS seconds FROM tv_sign_ins');
+	expect(Number(left.seconds)).toBeLessThanOrEqual(30);
+
+	const [user] = d1(`SELECT id FROM user WHERE email = '${email}'`);
+	d1(
+		`INSERT INTO verification (id, identifier, value, expires_at, created_at, updated_at) VALUES ('r-${user.id}', 'reset-password:t-${user.id}', '${user.id}', (unixepoch() + 600) * 1000, unixepoch() * 1000, unixepoch() * 1000)`
+	);
+	const reset = await request.post('/api/auth/reset-password', {
+		headers: { origin: new URL(baseURL!).origin },
+		data: { token: `t-${user.id}`, newPassword: `${password} again` }
+	});
+	expect(reset.status()).toBe(200);
+	expect(d1('SELECT id FROM tv_sign_ins')).toEqual([]);
+});
+
+test('the account page signs the TV out again', async ({ browser, baseURL }) => {
+	const { phone, email, context } = await approved(browser);
+	const origin = new URL(baseURL!).origin;
+	const got = await context.request.post('/signin/tv/poll', { headers: { origin } });
+	expect(await got.json()).toEqual({ state: 'approved' });
+	const sessions = () =>
+		d1(
+			`SELECT count(*) AS n FROM session JOIN user ON user.id = session.user_id WHERE email = '${email}' AND session.user_agent LIKE '%WatchTV%'`
+		);
+	expect(sessions()).toEqual([{ n: 1 }]);
+
+	await phone.goto('/account');
+	await hydrated(phone);
+	await phone.getByRole('button', { name: 'Sign out everywhere else' }).click();
+	await expect(phone.getByRole('status')).toContainText('signed out');
+	expect(sessions()).toEqual([{ n: 0 }]);
+	// The phone that asked for it stays in.
+	await phone.goto('/account');
+	await expect(phone.getByRole('heading', { name: 'Your data' })).toBeVisible();
 });
