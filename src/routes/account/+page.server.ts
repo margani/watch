@@ -1,5 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { deleteAccount } from '#lib/server/account.ts';
+import { forgetTvSignIns } from '#lib/server/tv-sign-in.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => ({
@@ -7,6 +8,11 @@ export const load: PageServerLoad = async ({ locals }) => ({
 });
 
 export const actions: Actions = {
+	signOutOthers: async ({ locals, request }) => {
+		await forgetTvSignIns(locals.db, locals.user!.id);
+		await locals.auth.api.revokeOtherSessions({ headers: request.headers });
+		return { signedOut: true };
+	},
 	delete: async ({ locals, request, cookies }) => {
 		const typed = String((await request.formData()).get('confirm') ?? '').trim();
 		// Typing the address makes a slip of the finger unable to delete a whole list.

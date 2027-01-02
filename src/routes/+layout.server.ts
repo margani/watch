@@ -7,6 +7,7 @@ export const load: LayoutServerLoad = async ({ locals, depends }) => {
 	const u = locals.user;
 	return {
 		user: u ? { name: u.name, email: u.email, image: u.image ?? null } : null,
+		tv: locals.tv,
 		news: u ? await unseenNewsCount(locals.db, u.id) : 0
 	};
 };

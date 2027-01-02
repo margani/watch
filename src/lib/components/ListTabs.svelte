@@ -54,6 +54,7 @@
 		<a
 			href={t.href}
 			aria-current={current === t.key ? 'page' : undefined}
+			data-tv-start={current === t.key ? '' : undefined}
 			class="-mb-px flex h-12 shrink-0 items-center gap-1.5 border-b-[3px] px-2.5 text-base font-semibold whitespace-nowrap sm:px-3 {current ===
 			t.key
 				? 'border-accent text-ink'

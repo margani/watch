@@ -12,7 +12,7 @@
 
 <div class="mb-2 flex items-baseline justify-between gap-3">
 	<h1 class="font-serif text-2xl font-semibold max-sm:sr-only sm:text-3xl">Search</h1>
-	<a href="/" class="text-sm text-ink-2 hover:text-ink">My list</a>
+	<a href="/" class="text-sm text-ink-2 hover:text-ink tv:inline-block tv:py-1.5">My list</a>
 </div>
 
 <div class="mb-6">

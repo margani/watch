@@ -12,9 +12,12 @@
 		startPwa,
 		watchInstallPrompt
 	} from '#lib/pwa.svelte.ts';
+	import { startTvNav } from '#lib/tv-nav.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+
+	let tv: ReturnType<typeof startTvNav> | undefined;
 
 	// Lets end-to-end tests wait until the page reacts to input instead of racing hydration.
 	onMount(() => {
@@ -22,8 +25,16 @@
 		watchInstallPrompt();
 		// The service worker exists only in production builds.
 		if (!dev) startPwa().catch((e) => console.error('service worker:', e));
+		if (data.tv) {
+			tv = startTvNav();
+			tv.arrive(true, false);
+		}
+		return () => tv?.stop();
 	});
-	afterNavigate(() => {
+	afterNavigate((nav) => {
+		// The first page is onMount's: a second look here would undo what it restored.
+		if (nav.type !== 'enter')
+			tv?.arrive(nav.type === 'popstate', nav.from?.url.pathname === nav.to?.url.pathname);
 		// Moving between pages loads none, so the browser's own update check never runs.
 		checkForUpdate();
 		// A page opened from the device's copy of its data whose newer data arrived meanwhile (#7).

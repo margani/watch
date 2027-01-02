@@ -91,7 +91,9 @@
 
 <svelte:head><title>{d.title} · Watch</title></svelte:head>
 
-<a href="/" class="mb-4 inline-block text-sm text-ink-2 hover:text-ink">← Films and series</a>
+<a href="/" class="mb-4 inline-block text-sm text-ink-2 hover:text-ink tv:py-1.5"
+	>← Films and series</a
+>
 
 <article class="grid gap-6 sm:grid-cols-[minmax(0,14rem)_1fr] sm:gap-8">
 	<Poster title={d.title} path={d.posterPath} size="w500" class="mx-auto w-44 sm:w-full" eager />
@@ -140,6 +142,7 @@
 						type="button"
 						class="h-11 rounded-full px-2 text-sm font-medium whitespace-nowrap text-ink-2 transition-colors hover:text-ink disabled:opacity-60 aria-pressed:bg-accent aria-pressed:text-accent-ink aria-pressed:shadow-sm sm:text-base"
 						aria-pressed={status === s}
+						data-tv-start={s === (status ?? 'want') ? '' : undefined}
 						disabled={busy}
 						onclick={() => send({ status: s })}>{STATUS_LABEL[s]}</button
 					>
@@ -259,7 +262,7 @@
 					{#if data.where.link}
 						<a
 							href={data.where.link}
-							class="inline-flex items-center gap-1 text-ink-2 hover:text-ink"
+							class="inline-flex items-center gap-1 text-ink-2 hover:text-ink tv:py-1.5"
 							rel="noopener noreferrer"
 							>Links to each service <ExternalLink class="size-3.5" aria-hidden="true" /></a
 						>
@@ -370,14 +373,14 @@
 			{#if !data.demo}
 				<a
 					href="https://www.themoviedb.org/{d.media}/{d.tmdbId}"
-					class="inline-flex items-center gap-1 text-ink-2 hover:text-ink"
+					class="inline-flex items-center gap-1 text-ink-2 hover:text-ink tv:py-1.5"
 					rel="noopener noreferrer">TMDB <ExternalLink class="size-3.5" aria-hidden="true" /></a
 				>
 			{/if}
 			{#if d.imdbId}
 				<a
 					href="https://www.imdb.com/title/{d.imdbId}/"
-					class="inline-flex items-center gap-1 text-ink-2 hover:text-ink"
+					class="inline-flex items-center gap-1 text-ink-2 hover:text-ink tv:py-1.5"
 					rel="noopener noreferrer">IMDb <ExternalLink class="size-3.5" aria-hidden="true" /></a
 				>
 			{/if}

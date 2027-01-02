@@ -7,6 +7,6 @@ export const load: PageServerLoad = () => redirect(303, '/');
 export const actions: Actions = {
 	default: async ({ locals, request }) => {
 		await locals.auth.api.signOut({ headers: request.headers });
-		redirect(303, '/signin');
+		redirect(303, locals.tv ? '/signin/tv' : '/signin');
 	}
 };

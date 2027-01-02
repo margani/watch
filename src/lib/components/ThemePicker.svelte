@@ -48,7 +48,7 @@
 	}
 </script>
 
-<details class="relative" bind:this={menu} bind:open>
+<details data-popover class="relative" bind:this={menu} bind:open>
 	<summary
 		class="icon-btn cursor-pointer list-none [&::-webkit-details-marker]:hidden"
 		aria-label="Theme: {THEME_LABEL[choice]}"
