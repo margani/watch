@@ -10,7 +10,9 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	if (locals.user) redirect(303, next);
 	return {
 		next,
-		google: hasGoogle(env),
+		// Google refuses to sign in inside a TV app's web view; the TV signs in with a code.
+		google: hasGoogle(env) && !locals.tv,
+		tv: locals.tv,
 		error: url.searchParams.get('error'),
 		reset: url.searchParams.get('reset') === '1',
 		deleted: url.searchParams.get('deleted') === '1'

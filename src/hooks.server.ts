@@ -5,6 +5,7 @@ import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { building } from '$app/env';
 import { getDb } from '#lib/server/db/index.ts';
 import { createAuth } from '#lib/server/auth.ts';
+import { tvMode } from '#lib/server/tv.ts';
 
 /** Everything else needs a session: lists are private. */
 const PUBLIC_PATHS = [
@@ -29,13 +30,20 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.db = db;
 	event.locals.auth = auth;
 
+	const tv = tvMode(event);
+	event.locals.tv = tv;
+
 	const session = await auth.api.getSession({ headers: event.request.headers });
 	if (session) {
 		event.locals.user = session.user;
 		event.locals.session = session.session;
 	}
 
-	const { pathname, search } = event.url;
+	const { pathname } = event.url;
+	// The test switch is not part of where to go back to.
+	const params = new URLSearchParams(event.url.search);
+	params.delete('tv');
+	const search = params.size ? `?${params}` : '';
 	if (!session && !isPublic(pathname)) {
 		if (pathname.startsWith('/api/')) {
 			return new Response(JSON.stringify({ message: 'Sign in first' }), {
@@ -45,10 +53,19 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 		const next =
 			pathname === '/' && !search ? '' : `?next=${encodeURIComponent(pathname + search)}`;
-		redirect(303, `/signin${next}`);
+		redirect(303, `${tv ? '/signin/tv' : '/signin'}${next}`);
 	}
 
-	const response = await svelteKitHandler({ event, resolve, auth, building });
+	const response = await svelteKitHandler({
+		event,
+		// On <html> from the server, so the first paint is already the TV's.
+		resolve: (e) =>
+			resolve(e, {
+				transformPageChunk: ({ html }) => html.replace('%watch.tv%', tv ? 'data-tv' : '')
+			}),
+		auth,
+		building
+	});
 	response.headers.set('x-content-type-options', 'nosniff');
 	response.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
 	if (event.url.hostname.endsWith('.workers.dev')) {

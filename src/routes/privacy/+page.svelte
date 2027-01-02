@@ -22,7 +22,9 @@
 		Your name, email address and password (stored as a hash, never readable), or your Google
 		account's name, email and picture if you sign in with Google. Your list: the films and series on
 		it, their status, your ratings, the episodes you have watched, your streaming services, country,
-		own links and email setting. A cookie keeps you signed in.
+		own links and email setting. A cookie keeps you signed in. When a TV asks to be signed in, its
+		kind of device, rough place and a scrambled form of its network address are kept for a few
+		minutes, so you can see who is asking.
 	</p>
 
 	<h2>What is not</h2>

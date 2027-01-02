@@ -4,6 +4,7 @@ import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { getRequestEvent } from '$app/server';
 import type { Db } from './db';
 import { authOptions, type AuthEnv } from './auth-options';
+import { tvSignInPlugin } from './tv-session';
 
 export function createAuth(db: Db, env: AuthEnv) {
 	const options = authOptions(env);
@@ -11,7 +12,7 @@ export function createAuth(db: Db, env: AuthEnv) {
 		...options,
 		database: drizzleAdapter(db, { provider: 'sqlite' }),
 		// Lets form actions that call auth.api.* set the session cookie; must stay last.
-		plugins: [sveltekitCookies(getRequestEvent)]
+		plugins: [tvSignInPlugin(db), sveltekitCookies(getRequestEvent)]
 	});
 }
 
